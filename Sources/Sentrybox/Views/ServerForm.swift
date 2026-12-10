@@ -22,6 +22,9 @@ struct ServerForm: View {
     @State private var keyPath = "~/.ssh/id_ed25519"
     @State private var proxyJump = ""
     @State private var watch = false
+    /// Sistema detectado por el saludo SSH, y si el usuario lo eligió a mano (entonces se respeta).
+    @State private var detectedOS: ServerOS?
+    @State private var userChoseOS = false
 
     @State private var useVNC = false
     @State private var vncPort = "5900"
@@ -95,10 +98,16 @@ struct ServerForm: View {
                             }
                         }
                         labeled("Sistema") {
-                            Picker("", selection: $os) {
-                                Text("Linux").tag(ServerOS.linux)
-                                Text("Windows").tag(ServerOS.windows)
-                            }.pickerStyle(.segmented).labelsHidden()
+                            VStack(alignment: .leading, spacing: 4) {
+                                Picker("", selection: Binding(get: { os }, set: { os = $0; userChoseOS = true })) {
+                                    Text("Linux").tag(ServerOS.linux)
+                                    Text("Windows").tag(ServerOS.windows)
+                                }.pickerStyle(.segmented).labelsHidden()
+                                if let detectedOS {
+                                    Text("Detectado por SSH: \(detectedOS == .windows ? "Windows" : "Linux")")
+                                        .font(Theme.font(.bodySm)).foregroundStyle(Theme.onSurfaceVariant)
+                                }
+                            }
                         }
                     }
                     labeled("Host o IP") { TextField("192.168.1.10", text: $host).sentryField(mono: true).focused($hostFocused) }
@@ -196,6 +205,13 @@ struct ServerForm: View {
         .frame(width: 560, height: 680)
         .background(Theme.surfaceContainerLowest)
         .onAppear(perform: load)
+        // Al escribir host y puerto SSH (con una pausa, para no consultar a cada tecla) se detecta el sistema.
+        .task(id: "\(useSSH)|\(host)|\(sshPort)|\(proxyJump)") {
+            guard useSSH else { detectedOS = nil; return }
+            try? await Task.sleep(for: .milliseconds(900))
+            guard !Task.isCancelled else { return }
+            await detectOS()
+        }
     }
 
     // MARK: Clave SSH
@@ -462,6 +478,20 @@ struct ServerForm: View {
         .background(Theme.surfaceContainerLow)
     }
 
+    /// Si el usuario eligió Linux/Windows a mano, se respeta; si no, manda lo detectado.
+    static func resolvedOS(detected: ServerOS?, current: ServerOS, userChose: Bool) -> ServerOS {
+        guard let detected, !userChose else { return current }
+        return detected
+    }
+
+    private func detectOS() async {
+        guard let p = Int(sshPort.trimmingCharacters(in: .whitespaces)) else { return }
+        let found = await model.detectSystem(host: host, port: p, proxyJump: proxyJump)
+        guard !Task.isCancelled else { return }
+        detectedOS = found
+        os = Self.resolvedOS(detected: found, current: os, userChose: userChoseOS)
+    }
+
     private func test() async {
         error = nil
         testLines = []
@@ -482,6 +512,7 @@ struct ServerForm: View {
         let vnc = useVNC ? Int(vncPort.trimmingCharacters(in: .whitespaces)) : nil
         let rdp = useRDP ? Int(rdpPort.trimmingCharacters(in: .whitespaces)) : nil
         testing = true
+        if useSSH { await detectOS() }
         let lines = await ConnectionTest.run(host: host, ssh: ssh, vncPort: vnc, rdpPort: rdp)
         testing = false
         testLines = (useSSH && sshUser.trimmingCharacters(in: .whitespaces).isEmpty

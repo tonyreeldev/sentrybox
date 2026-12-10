@@ -16,6 +16,7 @@ extension AppModel {
                              monitorReader: DemoReader(), notifier: DemoNotifier(), hostKeyCheck: { _, _ in .known })
         model.isDemo = true
         model.monitor.detectOS = { _ in nil }
+        model.osDetector = { _, _ in nil }
         model.demoLive = Set(servers.filter { DemoData.live.contains($0.name) }.map(\.id))
         for server in servers {
             model.health[server.id] = ServerHealth(reachable: server.name != DemoData.offline,

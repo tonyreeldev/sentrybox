@@ -551,6 +551,16 @@ final class AppModel {
 
     @ObservationIgnored private var askingNotifications = false
 
+    /// Sistema según el saludo SSH (ssh-keyscan; reemplazable en las pruebas y en la demostración).
+    @ObservationIgnored var osDetector: @Sendable (String, Int) async -> ServerOS? = { await SSHBanner.detect(host: $0, port: $1) }
+
+    /// Para el formulario: nil si no hay host o si va por bastión (la consulta no pasa por el salto).
+    func detectSystem(host: String, port: Int, proxyJump: String?) async -> ServerOS? {
+        let h = host.trimmingCharacters(in: .whitespaces)
+        guard !h.isEmpty, (proxyJump ?? "").trimmingCharacters(in: .whitespaces).isEmpty else { return nil }
+        return await osDetector(h, port)
+    }
+
     /// Mientras haya vigilados, macOS no pone la app en App Nap (estiraría las lecturas y nunca avisaría).
     @ObservationIgnored private var keepAwakeActivity: NSObjectProtocol?
     var keepsAwake: Bool { keepAwakeActivity != nil }
