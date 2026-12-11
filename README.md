@@ -11,6 +11,9 @@ solo en el Llavero de macOS.
 
 App nativa (SwiftUI) para macOS 15 o posterior, de código abierto (GPL-3.0).
 
+**¿Usas Windows?** También está [SentryBox para Windows](https://github.com/tonyreeldev/sentrybox-windows)
+(instalador en sus [Releases](https://github.com/tonyreeldev/sentrybox-windows/releases)), con la misma lista de servidores.
+
 ![Ventana principal: lista de servidores con su estado y el monitor de un servidor Linux](docs/capturas/principal.png)
 
 | Servidor Windows con OpenSSH | Base de datos con la RAM en ámbar (más del 75 %) |
