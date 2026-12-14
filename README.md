@@ -20,6 +20,10 @@ App nativa (SwiftUI) para macOS 15 o posterior, de código abierto (GPL-3.0).
 |---|---|
 | ![Monitor de un servidor Windows](docs/capturas/windows.png) | ![Monitor de un servidor de base de datos](docs/capturas/base-de-datos.png) |
 
+**Inicio:** resumen con avisos, servidores que no responden, vigilados con sus cifras y sesiones abiertas.
+
+![Inicio: cifras, avisos, servidores sin respuesta y vigilados](docs/capturas/inicio.png)
+
 *Capturas hechas con el modo demostración: servidores ficticios.*
 
 ## Qué hace

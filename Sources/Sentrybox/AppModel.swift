@@ -222,9 +222,7 @@ final class AppModel {
     /// Servidores con ese tipo de conexión (para las fichas del filtro).
     func count(_ filter: ProtocolFilter) -> Int { servers.filter(filter.matches).count }
 
-    var existingGroups: [String] {
-        Array(Set(servers.map(\.group).filter { !$0.isEmpty })).sorted()
-    }
+    var existingGroups: [String] { ServerGroups.names(servers) }
 
     func server(_ id: UUID?) -> Server? {
         guard let id else { return nil }
@@ -588,6 +586,15 @@ final class AppModel {
             if values.contains(where: { MetricLevel.of($0) != .normal }) { return .warning }
         }
         return nil
+    }
+
+    /// Inicio: ni servidor ni pestaña elegidos.
+    var isHome: Bool { selectedTabID == nil && server(selectedServerID) == nil }
+
+    /// Vuelve a Inicio (las pestañas siguen abiertas).
+    func goHome() {
+        selectedTabID = nil
+        selectedServerID = nil
     }
 
     /// Clic en una notificación: muestra la ventana con el servidor elegido.

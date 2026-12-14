@@ -125,7 +125,7 @@ struct ContentView: View {
                 .navigationSplitViewColumnWidth(min: 260, ideal: 360, max: 420)
         } detail: {
             VStack(spacing: 0) {
-                if !model.tabs.isEmpty { TabBar() }
+                TabBar()
                 detail
                     .frame(maxWidth: .infinity, maxHeight: .infinity)
             }
@@ -205,12 +205,7 @@ struct ContentView: View {
         } else if let server = model.server(model.selectedServerID) {
             ServerDetail(server: server)
         } else {
-            VStack(spacing: 14) {
-                Image(systemName: "server.rack").font(.system(size: 36)).foregroundStyle(Theme.outline)
-                Text("Elige un servidor o abre una terminal").font(Theme.font(.headlineSm))
-                Text("⌘T nueva terminal local · ⌘N nuevo servidor")
-                    .font(Theme.font(.bodyMd)).foregroundStyle(Theme.onSurfaceVariant)
-            }
+            HomeView()
         }
     }
 }

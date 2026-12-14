@@ -36,8 +36,8 @@ import Testing
 
     @Test func mergesAliasesOfSameHost() throws {
         let d = try tempSSHDir(); defer { try? FileManager.default.removeItem(at: d) }
-        try write("Host produccion servidor30\n  HostName 192.0.2.30\n  User admin\n", d.appendingPathComponent("config"))
-        #expect(SSHConfigLoader.load(d.appendingPathComponent("config")).map(\.alias) == ["produccion"])
+        try write("Host app-ejemplo servidor30\n  HostName 192.0.2.30\n  User admin\n", d.appendingPathComponent("config"))
+        #expect(SSHConfigLoader.load(d.appendingPathComponent("config")).map(\.alias) == ["app-ejemplo"])
     }
 
     @Test func missingFileGivesNothing() {
@@ -46,7 +46,7 @@ import Testing
 
     // MARK: Plan
 
-    let h30 = ImportedHost(alias: "produccion", hostName: "192.0.2.30", user: "admin", port: 22,
+    let h30 = ImportedHost(alias: "app-ejemplo", hostName: "192.0.2.30", user: "admin", port: 22,
                            identityFile: "~/.ssh/trabajo_ed25519", proxyJump: nil)
 
     @Test func planAddsSSHToExistingByAddress() {
@@ -55,7 +55,7 @@ import Testing
     }
 
     @Test func planMatchesByNameToo() {
-        let s = Server(name: "produccion", group: "", host: "produccion.local", os: .windows, rdp: RDPAccess(port: 3389))
+        let s = Server(name: "app-ejemplo", group: "", host: "app-ejemplo.local", os: .windows, rdp: RDPAccess(port: 3389))
         #expect(ImportPlan.make([h30], existing: [s]).first?.action == .addSSH(to: s.id))
     }
 

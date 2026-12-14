@@ -13,7 +13,7 @@ import Testing
         let store = ServerStore(fileURL: dir.appendingPathComponent("servers.json"))
         try store.save([s30])
         let model = AppModel(store: store, secrets: SecretVault(store: AppMemoryStore()), filesConnector: FakeConnector())
-        let h = ImportedHost(alias: "produccion", hostName: "192.0.2.30", user: "admin", port: 22,
+        let h = ImportedHost(alias: "app-ejemplo", hostName: "192.0.2.30", user: "admin", port: 22,
                              identityFile: "~/.ssh/trabajo_ed25519", proxyJump: nil)
         let n = ImportedHost(alias: "app", hostName: "192.0.2.5", user: "deployer", port: 22, identityFile: nil, proxyJump: nil)
         try model.importHosts(ImportPlan.make([h, n], existing: model.servers), group: "Nuevos")

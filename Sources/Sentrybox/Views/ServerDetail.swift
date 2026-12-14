@@ -63,6 +63,12 @@ struct ServerDetail: View {
                             }.buttonStyle(SecondaryButtonStyle())
                         }
                     }
+
+                    if !server.accessLines.isEmpty {
+                        Rectangle().fill(Theme.outlineVariant).frame(height: 1)
+                        // Identidad por servidor: al cambiar de servidor las contraseñas vuelven a ocultarse.
+                        AccessList(server: server).id(server.id)
+                    }
                 }
                 .padding(20)
                 .background(RoundedRectangle(cornerRadius: Theme.radius.md).fill(Theme.surfaceContainerLowest))
@@ -97,6 +103,49 @@ struct ServerDetail: View {
         guard let port = server.primaryPort else { return health.reachable ? "Responde" : "Sin respuesta" }
         guard health.reachable else { return "Sin respuesta en el puerto \(port)" }
         return "En línea · responde en el puerto \(port)" + (health.latencyMs.map { " en \($0) ms" } ?? "")
+    }
+}
+
+/// «Accesos»: un acceso por línea; las que tienen contraseña guardada llevan un ojo para verla.
+struct AccessList: View {
+    let server: Server
+    @Environment(AppModel.self) private var model
+    @State private var shown: [SecretKind: String] = [:]
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 6) {
+            Text("ACCESOS").font(Theme.font(.labelSm)).foregroundStyle(Theme.onSurfaceVariant)
+            ForEach(server.accessLines, id: \.text) { line in
+                HStack(spacing: 8) {
+                    Text(line.text).font(Theme.font(.monoMd)).foregroundStyle(Theme.onSurface).textSelection(.enabled)
+                    if let kind = line.secret {
+                        let isShown = shown[kind] != nil
+                        Button { toggle(kind) } label: {
+                            Image(systemName: isShown ? "eye.slash" : "eye")
+                        }
+                        .buttonStyle(.borderless)
+                        .foregroundStyle(isShown ? Theme.primary : Theme.onSurfaceVariant)
+                        .help(isShown ? "Ocultar la contraseña" : "Mostrar la contraseña")
+                        .accessibilityLabel(isShown ? "Ocultar la contraseña" : "Mostrar la contraseña")
+                        if let secret = shown[kind] {
+                            Text(secret).font(Theme.font(.monoMd)).foregroundStyle(Theme.primary).textSelection(.enabled)
+                        }
+                    }
+                }
+            }
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+    }
+
+    private func toggle(_ kind: SecretKind) {
+        if shown[kind] != nil { shown[kind] = nil; return }
+        shown[kind] = Self.revealText(try? model.secrets.get(Keychain.account(server.id, kind)))
+    }
+
+    /// Lo que se muestra al pulsar el ojo.
+    static func revealText(_ secret: String??) -> String {
+        if case .some(.some(let value)) = secret, !value.isEmpty { return value }
+        return "(no hay contraseña guardada)"
     }
 }
 

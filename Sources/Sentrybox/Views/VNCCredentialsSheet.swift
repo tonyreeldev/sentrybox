@@ -25,7 +25,7 @@ struct VNCCredentialsSheet: View {
             }
             VStack(alignment: .leading, spacing: 6) {
                 FieldLabel(text: "Contraseña")
-                SecureField("Contraseña", text: $password).sentryField()
+                RevealableSecureField("Contraseña", text: $password)
             }
             Toggle("Guardar en el Llavero", isOn: $save).toggleStyle(.checkbox)
             HStack {

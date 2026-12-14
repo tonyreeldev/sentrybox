@@ -8,6 +8,7 @@ struct TabBar: View {
         HStack(spacing: 8) {
             ScrollView(.horizontal, showsIndicators: false) {
                 HStack(spacing: 6) {
+                    HomePill()
                     ForEach(model.tabs) { tab in
                         TabPill(tab: tab)
                     }
@@ -25,6 +26,33 @@ struct TabBar: View {
         .padding(.horizontal, 16).padding(.vertical, 10)
         .background(Theme.surface)
         .overlay(alignment: .bottom) { Rectangle().fill(Theme.outlineVariant).frame(height: 1) }
+    }
+}
+
+/// «Inicio» con forma de pestaña, siempre antes de las pestañas; resaltado cuando se está en Inicio.
+private struct HomePill: View {
+    @Environment(AppModel.self) private var model
+    @State private var hovering = false
+
+    var body: some View {
+        let selected = model.isHome
+        Button { model.goHome() } label: {
+            HStack(spacing: 6) {
+                Image(systemName: "house").foregroundStyle(Theme.primary)
+                Text("Inicio").font(Theme.font(.labelLg)).foregroundStyle(Theme.onSurface)
+            }
+            .padding(.horizontal, 10).padding(.vertical, 6)
+            .background(RoundedRectangle(cornerRadius: Theme.radius.default)
+                .fill(selected ? Theme.surfaceContainerHigh : (hovering ? Theme.surfaceContainer : .clear)))
+            .overlay(RoundedRectangle(cornerRadius: Theme.radius.default)
+                .stroke(selected ? Theme.outline : Theme.outlineVariant))
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .keyboardShortcut("h", modifiers: [.command, .shift])
+        .help("Inicio: resumen de servidores, avisos y sesiones (⇧⌘H)")
+        .onHover { hovering = $0 }
+        .animation(Theme.stateChange, value: hovering)
     }
 }
 

@@ -98,6 +98,37 @@ extension View {
     func sentryField(mono: Bool = false) -> some View { modifier(FieldStyle(mono: mono)) }
 }
 
+/// Contraseña oculta con un botón de ojo para verla (como en la versión de Windows).
+struct RevealableSecureField: View {
+    let placeholder: String
+    @Binding var text: String
+    @State private var revealed = false
+
+    init(_ placeholder: String, text: Binding<String>) {
+        self.placeholder = placeholder
+        _text = text
+    }
+
+    var body: some View {
+        HStack(spacing: 6) {
+            Group {
+                if revealed {
+                    TextField(placeholder, text: $text).sentryField(mono: true)
+                } else {
+                    SecureField(placeholder, text: $text).sentryField()
+                }
+            }
+            Button { revealed.toggle() } label: {
+                Image(systemName: revealed ? "eye.slash" : "eye").frame(width: 18)
+            }
+            .buttonStyle(.borderless)
+            .foregroundStyle(revealed ? Theme.primary : Theme.onSurfaceVariant)
+            .help(revealed ? "Ocultar la contraseña" : "Mostrar la contraseña")
+            .accessibilityLabel(revealed ? "Ocultar la contraseña" : "Mostrar la contraseña")
+        }
+    }
+}
+
 struct FieldLabel: View {
     let text: String
     var body: some View {

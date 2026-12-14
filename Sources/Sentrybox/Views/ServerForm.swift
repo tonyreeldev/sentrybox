@@ -88,7 +88,7 @@ struct ServerForm: View {
                     HStack(spacing: 12) {
                         labeled("Grupo") {
                             HStack {
-                                TextField("p. ej. Oficina", text: $group).sentryField()
+                                TextField(model.existingGroups.isEmpty ? "p. ej. Oficina" : "Elige uno o escribe uno nuevo", text: $group).sentryField()
                                 if !model.existingGroups.isEmpty {
                                     Menu {
                                         ForEach(model.existingGroups, id: \.self) { g in Button(g) { group = g } }
@@ -126,7 +126,7 @@ struct ServerForm: View {
                         }
                         if authKind == 0 {
                             labeled("Contraseña") {
-                                SecureField(original?.ssh?.auth == .password ? "Sin cambios" : "", text: $sshPassword).sentryField()
+                                RevealableSecureField(original?.ssh?.auth == .password ? "Sin cambios" : "", text: $sshPassword)
                             }
                         } else if authKind == 1 {
                             labeled("Clave privada") {
@@ -151,7 +151,7 @@ struct ServerForm: View {
                         HStack(spacing: 12) {
                             labeled("Usuario (opcional)") { TextField("Solo si el servidor lo pide", text: $vncUser).sentryField(mono: true) }
                             labeled("Contraseña VNC") {
-                                SecureField(vncHasPassword ? "Sin cambios" : "Opcional", text: $vncPassword).sentryField()
+                                RevealableSecureField(vncHasPassword ? "Sin cambios" : "Opcional", text: $vncPassword)
                             }
                             labeled("Puerto") { TextField("5900", text: $vncPort).sentryField(mono: true) }.frame(width: 110)
                         }

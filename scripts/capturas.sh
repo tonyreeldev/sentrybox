@@ -8,7 +8,7 @@ mkdir -p "$OUT"
 shot() { # nombre servidor
   SENTRYBOX_DEMO=1 SENTRYBOX_DEMO_SELECT="$2" dist/SentryBox.app/Contents/MacOS/Sentrybox >/dev/null 2>&1 &
   local pid=$!
-  sleep 6
+  sleep 13  # la ventana tarda en aparecer
   local id
   id=$(swift scripts/window-id.swift "$pid")
   screencapture -o -x -l "$id" "$OUT/$1.png"
@@ -18,3 +18,4 @@ shot() { # nombre servidor
 shot principal web-01
 shot base-de-datos db-01
 shot windows erp-win
+shot inicio __ninguno__  # sin servidor elegido: Inicio
