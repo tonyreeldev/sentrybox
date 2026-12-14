@@ -51,6 +51,13 @@ la primera vez macOS no la abre: ve a Ajustes del Sistema → Privacidad y segur
 igualmente** (macOS 15 ya no lo permite con clic derecho → Abrir). Al guardar la primera contraseña, macOS pedirá permiso
 para el Llavero: elige **Permitir siempre**.
 
+**Actualizaciones automáticas** (desde la 1.0.4): SentryBox busca al abrir y cada 24 h una versión
+nueva en estas Releases, la descarga sola y la instala **al cerrar la app** (o al momento con
+«Reiniciar y actualizar» en Ajustes). Antes de instalar comprueba que la descarga esté firmada con el
+mismo certificado que la app que tienes; si no, la descarta. Se apaga en Ajustes → Actualizaciones, y
+«SentryBox → Buscar actualizaciones…» busca en el momento. Si compilas la app tú mismo, con tu propio
+certificado, no se actualiza desde aquí.
+
 **Compilar** (Swift 6.1; bastan las Command Line Tools, no hace falta Xcode):
 
 ```sh
@@ -189,6 +196,7 @@ cada servidor vigilado y avisa con una notificación de macOS cuando:
   a la pregunta de contraseña del servidor esperado.
 - Huellas SSH y VNC confirmadas por ti la primera vez; si cambian, no conecta.
 - El monitor solo lee (no instala nada ni ejecuta órdenes con permisos de administrador).
+- Las actualizaciones solo se instalan si están firmadas con el mismo certificado que la app instalada.
 
 ## Limitaciones
 

@@ -63,6 +63,10 @@ struct SentryboxApp: App {
                 .environment(model)
                 .onAppear {
                     appDelegate.model = model
+                    // En demostración no se actualiza, salvo con un canal de prueba (SENTRYBOX_UPDATE_FEED).
+                    if !model.isDemo || ProcessInfo.processInfo.environment["SENTRYBOX_UPDATE_FEED"] != nil {
+                        model.updater.start()
+                    }
                     if !AppLifecycle.showsWindowOnLaunch(launchedAtLogin: appDelegate.launchedAtLogin, hasWatched: model.hasWatched),
                        !appDelegate.hiddenOnce {
                         appDelegate.hiddenOnce = true
@@ -85,6 +89,10 @@ struct SentryboxApp: App {
                 Button("Ir a servidor…") { model.showSwitcher = true }.keyboardShortcut("k")
                 Divider()
                 Button("Cerrar pestaña") { model.closeSelectedTab() }.keyboardShortcut("w")
+            }
+            CommandGroup(after: .appInfo) {
+                Button("Buscar actualizaciones…") { Task { await model.checkForUpdatesManually() } }
+                    .disabled(!model.updater.isAvailable)
             }
             CommandGroup(replacing: .help) {
                 Button("Bienvenida y permisos de SentryBox") { model.showWelcome = true }

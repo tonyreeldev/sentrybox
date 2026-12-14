@@ -162,6 +162,16 @@ struct HomeView: View {
             .buttonStyle(.plain).disabled(alertCount == 0)
             .help(alertCount > 0 ? "Ir a «Necesitan atención»" : "Sin alertas")
             Spacer()
+            if case .ready(let release, _) = model.updater.state {
+                Button { model.updater.restartAndInstall(model: model) } label: {
+                    Label("SentryBox \(release.version) lista", systemImage: "arrow.down.circle.fill")
+                        .font(Theme.font(.labelMd)).foregroundStyle(Theme.onSuccessContainer)
+                        .padding(.horizontal, 10).padding(.vertical, 5)
+                        .background(Capsule().fill(Theme.successContainer))
+                }
+                .buttonStyle(.plain)
+                .help("Se instala al cerrar SentryBox. Pulsa para reiniciar y actualizar ahora.")
+            }
             if let last = model.lastHealthCheck {
                 Button { Task { await model.refreshHealth() } } label: {
                     HStack(spacing: 5) {

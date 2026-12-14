@@ -43,10 +43,11 @@ struct SettingsView: View {
                     .font(Theme.font(.bodySm)).foregroundStyle(Theme.onSurfaceVariant)
                 if let loginError { Text(loginError).font(Theme.font(.bodySm)).foregroundStyle(Theme.error) }
             }
+            UpdateSettings()
             Spacer()
         }
         .padding(24)
-        .frame(width: 520, height: 360)
+        .frame(width: 520, height: 500)
         .background(Theme.surface)
         .id(refresh)
         .onReceive(NotificationCenter.default.publisher(for: NSApplication.didBecomeActiveNotification)) { _ in refresh += 1 }

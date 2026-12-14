@@ -101,10 +101,34 @@ final class AppModel {
     private var installWatch: Task<Void, Never>?
     private var quitting = false
 
-    /// Al cerrar la app: no deja maestras de «Vigilar» vivas.
+    /// Al cerrar la app: no deja maestras de «Vigilar» vivas e instala la actualización descargada, si la hay.
     func prepareForQuit() {
         quitting = true
         monitor.stop()
+        updater.installOnQuit(relaunch: relaunchAfterUpdate)
+    }
+
+    /// Actualizaciones automáticas (desde las releases de GitHub).
+    let updater: Updater
+    /// «Reiniciar y actualizar»: tras instalar, abrir la nueva.
+    @ObservationIgnored var relaunchAfterUpdate = false
+
+    /// «Buscar actualizaciones…» del menú: busca ya y cuenta el resultado.
+    func checkForUpdatesManually() async {
+        guard updater.isAvailable else {
+            if case .unavailable(let why) = updater.state { alertMessage = why }
+            return
+        }
+        await updater.check(manual: true)
+        switch updater.state {
+        case .upToDate:
+            alertMessage = "Tienes la última versión de SentryBox (\(updater.currentVersion?.description ?? "?"))."
+        case .ready(let r, _):
+            alertMessage = "SentryBox \(r.version) ya está descargada y verificada: se instalará al cerrar la app (o usa «Reiniciar y actualizar» en Ajustes)."
+        case .failed(let why):
+            alertMessage = "No se pudo buscar la actualización: \(why)."
+        default: break
+        }
     }
     /// Bienvenida de la primera vez.
     var showWelcome = false
@@ -117,7 +141,9 @@ final class AppModel {
     init(store: ServerStore = ServerStore(fileURL: ServerStore.defaultURL), secrets: SecretVault? = nil,
          filesConnector: FilesConnector? = nil, monitorReader: MonitorReading = MonitorReader(), notifier: Notifier? = nil,
          windowsAppURL: @escaping () -> URL? = { AppModel.appURL(RemoteLaunch.windowsAppBundleID) },
-         hostKeyCheck: @escaping @Sendable (String, Int) async -> HostKeyStatus = { await HostKeys.check(host: $0, port: $1) }) {
+         hostKeyCheck: @escaping @Sendable (String, Int) async -> HostKeyStatus = { await HostKeys.check(host: $0, port: $1) },
+         updater: Updater? = nil) {
+        self.updater = updater ?? Updater()
         self.store = store
         self.filesConnector = filesConnector ?? SystemFilesConnector()
         self.monitor = MonitorCenter(reader: monitorReader)
