@@ -14,13 +14,21 @@ enum MonitorWatchError: Error {
     case hostKeyUnconfirmed
 }
 
-/// Programa las lecturas del monitor: cada 5 s los servidores con conexión abierta y cada 60 s los vigilados.
+/// Programa las lecturas del monitor: cada 5 s los servidores con conexión abierta o con el monitor encendido
+/// desde la fila, y cada 60 s los vigilados.
 /// Nunca dos lecturas a la vez por servidor; un servidor lento no frena a los demás.
 @MainActor @Observable
 final class MonitorCenter {
     private(set) var history: [UUID: MonitorHistory] = [:]
     private(set) var state: [UUID: MonitorState] = [:]
     private(set) var lastUpdate: [UUID: Date] = [:]
+    /// Servidores con el monitor encendido desde el botón de la fila: conexión de fondo sin terminal, lectura cada 5 s.
+    /// No se guarda: al cerrar la app se apaga.
+    private(set) var peeking: Set<UUID> = []
+
+    func setPeek(_ id: UUID, _ on: Bool) {
+        if on { peeking.insert(id) } else { peeking.remove(id) }
+    }
 
     /// Abre la maestra de un servidor vigilado (sin terminal). La pone AppModel.
     @ObservationIgnored var ensureMaster: @MainActor (Server) async throws -> Void = { _ in }
@@ -56,22 +64,24 @@ final class MonitorCenter {
     func tick(servers: [Server], live: Set<UUID>, now: Date) async {
         // Maestras de «Vigilar» que sobran: servidor borrado, sin SSH, con otra dirección, o ya sin vigilar ni conexión.
         let byID = Dictionary(servers.map { ($0.id, $0) }, uniquingKeysWith: { a, _ in a })
+        // Monitor de la fila de un servidor borrado o sin SSH: se apaga.
+        peeking = peeking.filter { byID[$0]?.ssh != nil }
         for (id, opened) in watchMasters {
             let current = byID[id]
             let changed = current?.host != opened.host || current?.ssh?.port != opened.ssh?.port || current?.ssh?.user != opened.ssh?.user
-            if changed || (current?.watch == false && !live.contains(id)) {
+            if changed || (current?.watch == false && !live.contains(id) && !peeking.contains(id)) {
                 watchMasters[id] = nil
                 closeMaster(opened)
             }
         }
         for server in servers where server.ssh != nil {
-            let id = server.id, isLive = live.contains(id)
-            if !isLive, !server.watch {
+            let id = server.id, isLive = live.contains(id), isPeek = peeking.contains(id)
+            if !isLive, !isPeek, !server.watch {
                 if state[id] == .live { state[id] = .offline }
                 continue
             }
             guard running[id] == nil else { continue }
-            let interval = isLive ? liveInterval : watchInterval
+            let interval = isLive || isPeek ? liveInterval : watchInterval
             if let last = lastAttempt[id], now.timeIntervalSince(last) < interval - 0.05 { continue }
             lastAttempt[id] = now
             let needsMaster = !isLive
@@ -96,10 +106,13 @@ final class MonitorCenter {
                 try await ensureMaster(server)
                 watchMasters[id] = server
             } catch MonitorWatchError.hostKeyUnconfirmed {
+                peeking.remove(id)
                 state[id] = .error("Confirma la huella abriendo una terminal")
                 onResult(server, nil, now)
                 return
             } catch {
+                // Sin conexión: el monitor de la fila se apaga (no reintenta cada 5 s); «Vigilar» sí sigue.
+                peeking.remove(id)
                 state[id] = .offline
                 onResult(server, .unreachable, now)
                 return
@@ -154,11 +167,12 @@ final class MonitorCenter {
         }
     }
 
-    /// Al salir de la app: cierra las maestras de «Vigilar» (usan ControlPersist=yes y quedarían abiertas).
+    /// Al salir de la app: cierra las maestras de «Vigilar» y del monitor de la fila (usan ControlPersist=yes y quedarían abiertas).
     func stop() {
         loop?.cancel()
         loop = nil
         for opened in watchMasters.values { closeMaster(opened) }
         watchMasters.removeAll()
+        peeking.removeAll()
     }
 }

@@ -18,10 +18,21 @@ struct TerminalTabItem: Identifiable, Equatable {
     var command: String?
 }
 
+struct SidebarGroup: Identifiable {
+    static let offlineName = "Sin conexión"
+    let name: String
+    let servers: [Server]
+    let priority: Bool
+    var id: String { (priority ? "!" : "") + name }
+}
+
 struct HostKeyPrompt: Identifiable {
+    /// Qué se hace al aceptar la huella: abrir la terminal o encender el monitor de la fila.
+    enum Then: Equatable { case terminal, monitor }
     let id = UUID()
     let server: Server
     let status: HostKeyStatus
+    var then: Then = .terminal
 }
 
 struct InstallPrompt: Identifiable {
@@ -34,7 +45,7 @@ struct InstallPrompt: Identifiable {
 }
 
 enum StatusFilter: String, CaseIterable {
-    case all = "Todos", online = "En línea", offline = "Sin conexión"
+    case all = "Todos", online = "En línea", offline = "Sin señal"
 }
 
 @MainActor @Observable
@@ -219,6 +230,21 @@ final class AppModel {
         return ServerStore.grouped(list)
     }
 
+    /// Grupos de la lista lateral: primero «SIN CONEXIÓN» (los que no responden, sacados de su grupo) y luego el resto.
+    var sidebarGroups: [SidebarGroup] {
+        let groups = filteredGroups
+        let offline = groups.flatMap(\.servers).filter { status($0) == .offline }
+            .sorted { $0.name.localizedCaseInsensitiveCompare($1.name) == .orderedAscending }
+        let offlineIDs = Set(offline.map(\.id))
+        var out: [SidebarGroup] = []
+        if !offline.isEmpty { out.append(SidebarGroup(name: SidebarGroup.offlineName, servers: offline, priority: true)) }
+        for g in groups {
+            let rest = g.servers.filter { !offlineIDs.contains($0.id) }
+            if !rest.isEmpty { out.append(SidebarGroup(name: g.group, servers: rest, priority: false)) }
+        }
+        return out
+    }
+
     /// Servidores con ese tipo de conexión (para las fichas del filtro).
     func count(_ filter: ProtocolFilter) -> Int { servers.filter(filter.matches).count }
 
@@ -245,6 +271,7 @@ final class AppModel {
         guard let index = tabs.firstIndex(where: { $0.id == id }) else { return }
         let closed = tabs.remove(at: index)
         if case .files(let serverID) = closed.kind, let server = server(serverID), !server.watch,
+           !monitor.peeking.contains(serverID),
            !tabs.contains(where: { $0.kind == .files(serverID: serverID) || $0.kind == .ssh(serverID: serverID) }) {
             filesConnector.closeMaster(for: server)
         }
@@ -334,9 +361,46 @@ final class AppModel {
         guard !line.isEmpty else { return }
         do {
             try await HostKeys.trust(keyLine: line, host: prompt.server.host, port: ssh.port, replacing: replacing)
-            addSSHTab(prompt.server)
+            forgetHostKeyCheck(prompt.server.id)
+            switch prompt.then {
+            case .terminal: addSSHTab(prompt.server)
+            case .monitor: monitor.setPeek(prompt.server.id, true)
+            }
         } catch {
             alertMessage = "No se pudo guardar la clave del servidor: \(error.localizedDescription)"
+        }
+    }
+
+    /// Doble clic en un servidor (lista o Inicio): SSH, si no VNC, si no RDP.
+    func openDefault(_ server: Server) async {
+        if server.ssh != nil { await openSSH(server) }
+        else if server.vnc != nil { openVNC(server) }
+        else if server.rdp != nil { openRDP(server) }
+    }
+
+    // MARK: Monitor de la fila
+
+    /// Botón de la fila: enciende o apaga el monitor sin abrir la terminal (conexión de fondo, lectura cada 5 s).
+    func toggleQuickMonitor(_ server: Server) async {
+        guard let ssh = server.ssh else { return }
+        if monitor.peeking.contains(server.id) {
+            monitor.setPeek(server.id, false)
+            homePeeks.remove(server.id)
+            return
+        }
+        guard !isDemo else { monitor.setPeek(server.id, true); return }
+        // Con bastión no se puede comprobar la huella desde aquí.
+        guard HostKeys.canPrecheck(server) else {
+            alertMessage = "\(server.name) se conecta por un bastión: abre la terminal para ver su monitor."
+            return
+        }
+        switch await hostKeyCheck(server.host, ssh.port) {
+        case .known:
+            monitor.setPeek(server.id, true)
+        case .unreachable:
+            alertMessage = "No se pudo contactar al servidor \(server.name) (\(server.host):\(ssh.port))."
+        case let status:
+            hostKeyPrompt = HostKeyPrompt(server: server, status: status, then: .monitor)
         }
     }
 
@@ -644,12 +708,92 @@ final class AppModel {
             for server in servers {
                 group.addTask { (server.id, await HealthCheck.check(server)) }
             }
-            for await (id, value) in group { health[id] = value }
+            for await (id, value) in group { record(id, value) }
         }
     }
 
     func refreshHealth(of server: Server) async {
         guard !isDemo else { return }
-        health[server.id] = await HealthCheck.check(server)
+        record(server.id, await HealthCheck.check(server))
     }
+
+    /// Última vez que cada servidor respondió (desde que se abrió la app).
+    private(set) var lastSeen: [UUID: Date] = [:]
+
+    private func record(_ id: UUID, _ value: ServerHealth) {
+        health[id] = value
+        if value.reachable { lastSeen[id] = Date() }
+    }
+
+    // MARK: Monitor de Inicio
+
+    /// «Pausar monitoreo» de Inicio (dura lo que la sesión de la app).
+    var homeMonitorPaused = false
+    /// Servidores que Inicio encendió solo (al salir de Inicio se apagan; los encendidos a mano se quedan).
+    private(set) var homePeeks: Set<UUID> = []
+    /// Huellas ya comprobadas en esta sesión (para no lanzar ssh-keyscan cada vez que se vuelve a Inicio).
+    @ObservationIgnored private var hostKeyKnown: [UUID: Bool] = [:]
+    /// Servidores que Inicio no pudo vigilar por no tener la huella confirmada (o por bastión).
+    private(set) var homeSkipped: Set<UUID> = []
+
+    /// Inicio a la vista: enciende el monitor de los servidores SSH en línea con huella confirmada.
+    func startHomeMonitor() async {
+        guard !homeMonitorPaused else { return }
+        let live = liveServerIDs
+        let candidates = servers.filter {
+            $0.ssh != nil && status($0).isOnline && !monitor.peeking.contains($0.id) && !live.contains($0.id)
+        }
+        guard !candidates.isEmpty else { return }
+        var known: [Server] = []
+        if isDemo {
+            known = candidates
+        } else {
+            let check = hostKeyCheck
+            let unchecked = candidates.filter { hostKeyKnown[$0.id] == nil && HostKeys.canPrecheck($0) }
+            let results: [(UUID, Bool)] = await withTaskGroup(of: (UUID, Bool).self) { group in
+                for server in unchecked {
+                    let host = server.host, port = server.ssh!.port, id = server.id
+                    group.addTask { (id, await check(host, port) == .known) }
+                }
+                var out: [(UUID, Bool)] = []
+                for await r in group { out.append(r) }
+                return out
+            }
+            for (id, ok) in results { hostKeyKnown[id] = ok }
+            known = candidates.filter { hostKeyKnown[$0.id] == true }
+        }
+        // Pudo pausarse o salir de Inicio mientras se comprobaban las huellas.
+        guard !homeMonitorPaused, homeVisible else { return }
+        for server in known {
+            monitor.setPeek(server.id, true)
+            homePeeks.insert(server.id)
+        }
+        homeSkipped = Set(candidates.map(\.id)).subtracting(known.map(\.id))
+    }
+
+    /// Inicio dejó de verse (o se pausó): apaga lo que encendió Inicio.
+    func stopHomeMonitor() {
+        for id in homePeeks where monitor.peeking.contains(id) { monitor.setPeek(id, false) }
+        homePeeks.removeAll()
+    }
+
+    @ObservationIgnored var homeVisible = false
+
+    func homeAppeared() {
+        homeVisible = true
+        Task { await startHomeMonitor() }
+    }
+
+    func homeDisappeared() {
+        homeVisible = false
+        stopHomeMonitor()
+    }
+
+    func toggleHomeMonitorPause() {
+        homeMonitorPaused.toggle()
+        if homeMonitorPaused { stopHomeMonitor() } else { Task { await startHomeMonitor() } }
+    }
+
+    /// Huella aceptada desde la app: Inicio ya puede vigilar ese servidor.
+    func forgetHostKeyCheck(_ id: UUID) { hostKeyKnown[id] = nil }
 }

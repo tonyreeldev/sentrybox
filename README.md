@@ -20,9 +20,10 @@ App nativa (SwiftUI) para macOS 15 o posterior, de código abierto (GPL-3.0).
 |---|---|
 | ![Monitor de un servidor Windows](docs/capturas/windows.png) | ![Monitor de un servidor de base de datos](docs/capturas/base-de-datos.png) |
 
-**Inicio:** resumen con avisos, servidores que no responden, vigilados con sus cifras y sesiones abiertas.
+**Inicio:** panel de la flota: cifras (servidores, en línea, sin respuesta, críticos), lo que necesita
+atención y una tarjeta por servidor SSH en línea con CPU, RAM y disco en vivo.
 
-![Inicio: cifras, avisos, servidores sin respuesta y vigilados](docs/capturas/inicio.png)
+![Inicio: cifras, servidores que necesitan atención y tarjetas con CPU, RAM y disco](docs/capturas/inicio.png)
 
 *Capturas hechas con el modo demostración: servidores ficticios.*
 
@@ -39,7 +40,8 @@ App nativa (SwiftUI) para macOS 15 o posterior, de código abierto (GPL-3.0).
 - **Alertas:** los servidores marcados con «Vigilar» avisan con notificaciones de macOS y un icono en
   la barra de menús.
 - **Importar** desde `~/.ssh/config`, Tabby, claves de PuTTY o una nota de texto.
-- Lista con grupos, filtros (en línea / sin conexión, SSH / VNC / RDP) y búsqueda rápida (⌘K).
+- Lista compacta con grupos (los que no responden, arriba en «Sin conexión»), filtros (en línea /
+  sin señal, SSH / VNC / RDP) y búsqueda rápida (⌘K).
 
 ## Instalar
 
@@ -138,13 +140,16 @@ que la terminal (si no hay terminal abierta, SentryBox abre la conexión en segu
 Solo en servidores con SSH (Linux o Windows con OpenSSH). Mientras tengas abierta la terminal o
 Archivos de un servidor, SentryBox lee cada 5 segundos, por esa misma conexión, un script de solo
 lectura: CPU, RAM, swap, discos, carga (Linux), tiempo encendido y los 10 procesos que más gastan.
-No abre conexiones por su cuenta ni pide contraseñas: sin conexión abierta, el monitor muestra el
-último dato en gris.
+Sin terminal, el monitor también se enciende con una conexión de fondo (nunca pide contraseñas ni
+confirma huellas por su cuenta): mientras **Inicio** está a la vista, para los servidores SSH en línea
+con la huella ya confirmada («Pausar monitoreo» la cierra), o a mano con el botón 〰 de cada servidor.
+Sin datos frescos, el monitor muestra el último dato en gris.
 
-- **Barra lateral:** cada servidor con SSH es una fila con el punto de estado (late con la conexión
-  viva), el tiempo encendido, el mini gráfico de CPU de los últimos ~2 minutos, la barra de RAM y el
-  anillo del disco más lleno. Ámbar por encima del 75 %, rojo por encima del 90 %. Al pasar el ratón,
-  el detalle.
+- **Inicio:** cada servidor SSH en línea es una tarjeta con el mini gráfico de CPU de los últimos
+  ~2 minutos, la barra de RAM y el anillo del disco más lleno. Ámbar por encima del 75 %, rojo por
+  encima del 90 %; «Críticos» cuenta los que pasan del 90 % o tardan 120 ms o más.
+- **Barra lateral:** una fila por servidor con el punto de estado y una sola etiqueta: latencia, el
+  aviso más grave («Disco 94%») o «Sin señal». Al pasar el ratón, «Conectar» y el botón 〰 del monitor.
 - **Tarjeta del servidor:** gráficos de CPU y RAM de los últimos 10 minutos, todos los discos y la
   lista de procesos (ordenable por CPU o RAM; solo lectura, no se pueden terminar).
 - **Vigilar** (en Editar → SSH): mantiene una conexión propia y lee el monitor cada minuto aunque no

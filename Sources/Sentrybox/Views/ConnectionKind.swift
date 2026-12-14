@@ -71,31 +71,3 @@ struct ConnectionIcons: View {
         }
     }
 }
-
-/// Fichas «Todos · SSH · VNC · RDP» con su cantidad.
-struct ProtocolChips: View {
-    @Environment(AppModel.self) private var model
-
-    var body: some View {
-        HStack(spacing: 6) {
-            ForEach(ProtocolFilter.allCases, id: \.self) { f in
-                let on = model.protocolFilter == f
-                let color = f.kind?.color ?? Theme.onSurface
-                Button { model.protocolFilter = f } label: {
-                    HStack(spacing: 4) {
-                        if let kind = f.kind { Image(systemName: kind.icon).font(.system(size: 10, weight: .semibold)) }
-                        Text(f.label).font(Theme.font(.labelSm))
-                        Text("\(model.count(f))").font(Theme.monitorFont(10, weight: .medium, mono: true)).opacity(0.75)
-                    }
-                    .foregroundStyle(on ? color : Theme.onSurfaceVariant)
-                    .padding(.horizontal, 8).padding(.vertical, 4)
-                    .background(Capsule().fill(on ? color.opacity(0.16) : Theme.surfaceContainerLow))
-                    .overlay(Capsule().stroke(on ? color.opacity(0.6) : Theme.outlineVariant))
-                }
-                .buttonStyle(.plain)
-                .accessibilityAddTraits(on ? .isSelected : [])
-            }
-            Spacer(minLength: 0)
-        }
-    }
-}

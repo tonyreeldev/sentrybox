@@ -36,6 +36,24 @@ import Testing
         #expect(list.map(\.name) == ["Alfa", "zeta"])
     }
 
+    @Test func activeListsOnlineServersWithMonitorFirst() {
+        let a = Server(name: "zeta", group: "", host: "h1", os: .linux)
+        let b = Server(name: "Alfa", group: "", host: "h2", os: .linux)
+        let c = Server(name: "beta", group: "", host: "h3", os: .linux)
+        let d = Server(name: "caído", group: "", host: "h4", os: .linux)
+        let e = Server(name: "gamma", group: "", host: "h5", os: .linux)
+        let list = HomeSummary.active([a, b, c, d, e],
+                                      status: { $0.id == d.id ? .offline : ($0.id == e.id ? .checking : .online(latencyMs: 3)) },
+                                      hasMonitor: { $0.id == a.id })
+        #expect(list.map(\.name) == ["zeta", "Alfa", "beta"])
+    }
+
+    @Test func latencyText() {
+        #expect(HomeSummary.latency(.online(latencyMs: 12)) == "12 ms")
+        #expect(HomeSummary.latency(.online(latencyMs: nil)) == nil)
+        #expect(HomeSummary.latency(.offline) == nil)
+    }
+
     @Test func goHomeClearsSelectionButKeepsTabs() throws {
         let dir = FileManager.default.temporaryDirectory.appendingPathComponent("sentrybox-home-\(UUID())")
         try FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
